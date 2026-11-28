@@ -4,7 +4,7 @@
   "private": true,
   "dependencies": {
     "@vercel/node": "^5.3.13",
-    "nodemailer": "^7.0.5"
+    "nodemailer": "^10.1.4"
   },
   "devDependencies": {
     "@types/nodemailer": "^7.0.0"
