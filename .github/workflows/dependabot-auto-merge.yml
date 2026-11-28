@@ -28,10 +28,22 @@ jobs:
         id: meta
         uses: dependabot/fetch-metadata@v2
 
+      # Every direct dependency in the pull request (one, a group, or a security fix touching several)
+      # must be a patch or minor update. One with a major or unknown update type keeps it manual.
+      # Indirect (lock file only) packages move within the ranges the direct ones allow, so they don't count.
+      - name: Decide whether the update qualifies
+        id: decide
+        env:
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+        run: |
+          jq -r '.[] | "\(.dependencyName) \(.dependencyType) \(.updateType)"' <<<"$DEPS"
+          eligible=$(jq -r 'length > 0 and ([.[] | select(.dependencyType != "indirect") | .updateType]
+            | all(. == "version-update:semver-patch" or . == "version-update:semver-minor"))' <<<"$DEPS")
+          echo "eligible: $eligible"
+          echo "eligible=$eligible" >> "$GITHUB_OUTPUT"
+
       - name: Wait for the other checks, then merge if all passed
-        if: >-
-          steps.meta.outputs.update-type == 'version-update:semver-patch' ||
-          steps.meta.outputs.update-type == 'version-update:semver-minor'
+        if: steps.decide.outputs.eligible == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
