@@ -30,7 +30,6 @@ and `frontend/public/_headers` are ignored, so headers go in the root file.
   also drops `@astrojs/tailwind`, so it needs Tailwind wired through PostCSS and a visual check of every page.
 - The CSP allows `'unsafe-inline'` scripts because of Astro's inline theme and view-transition scripts.
   Hashes would tighten it.
-- `npm test` in `frontend/` can't run: `jsdom` is not installed.
 - Private vulnerability reporting is off: turn it on in GitHub → Settings → Advanced Security.
 
 ## Reporting a vulnerability
