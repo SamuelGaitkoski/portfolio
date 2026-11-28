@@ -8,7 +8,9 @@ updates:
     allow:
       # Weekly batch: minor and patch only; major upgrades need code changes and are done on purpose.
       # `update-types` under `allow` only affects version updates: security fixes still arrive at any version.
-      - dependency-name: "*"
+      # Direct dependencies only, so a group lists our own packages and not every lock file entry
+      # (a group of 100+ entries gets its metadata cut off and can't be read by the auto-merge workflow).
+      - dependency-type: direct
         update-types: ["version-update:semver-minor", "version-update:semver-patch"]
     schedule:
       interval: weekly
@@ -27,7 +29,9 @@ updates:
     allow:
       # Weekly batch: minor and patch only; major upgrades need code changes and are done on purpose.
       # `update-types` under `allow` only affects version updates: security fixes still arrive at any version.
-      - dependency-name: "*"
+      # Direct dependencies only, so a group lists our own packages and not every lock file entry
+      # (a group of 100+ entries gets its metadata cut off and can't be read by the auto-merge workflow).
+      - dependency-type: direct
         update-types: ["version-update:semver-minor", "version-update:semver-patch"]
     schedule:
       interval: weekly
