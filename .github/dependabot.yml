@@ -5,6 +5,11 @@ updates:
   # Contact form API (api/)
   - package-ecosystem: npm
     directory: /
+    allow:
+      # Weekly batch: minor and patch only; major upgrades need code changes and are done on purpose.
+      # `update-types` under `allow` only affects version updates: security fixes still arrive at any version.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
     schedule:
       interval: weekly
       day: monday
@@ -19,6 +24,11 @@ updates:
   # Astro site (frontend/)
   - package-ecosystem: npm
     directory: /frontend
+    allow:
+      # Weekly batch: minor and patch only; major upgrades need code changes and are done on purpose.
+      # `update-types` under `allow` only affects version updates: security fixes still arrive at any version.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
     schedule:
       interval: weekly
       day: monday
