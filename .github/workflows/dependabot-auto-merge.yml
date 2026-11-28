@@ -1,0 +1,91 @@
+# Merges Dependabot pull requests on their own once they're proven safe:
+#   - patch and minor updates only (majors need code changes and stay for a person), and
+#   - every other check on the pull request (CI, tests, preview build, CodeQL) finished green.
+# Anything that fails, or a check that never shows up, leaves the pull request open for review.
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions:
+  contents: write
+  pull-requests: write
+  checks: read
+  statuses: read
+
+# One run per pull request; a newer push to it replaces the older run.
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  automerge:
+    name: automerge
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Read the update type
+        id: meta
+        uses: dependabot/fetch-metadata@v2
+
+      - name: Wait for the other checks, then merge if all passed
+        if: >-
+          steps.meta.outputs.update-type == 'version-update:semver-patch' ||
+          steps.meta.outputs.update-type == 'version-update:semver-minor'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+
+          # Prints "<total> <pending> <failed>" over this commit's check runs (except this job) and statuses.
+          # More checks than one page returns counts as a failure, so nothing unseen can slip through.
+          summary() {
+            local runs statuses
+            runs=$(gh api "repos/$REPO/commits/$SHA/check-runs?per_page=100" --jq '
+              (.total_count > (.check_runs | length)) as $overflow
+              | [.check_runs[] | select(.name != "automerge")] as $r
+              | "\($r | length) \($r | map(select(.status != "completed")) | length) \(($r | map(select(.status == "completed" and (.conclusion as $c | ["success", "neutral", "skipped"] | index($c) | not))) | length) + (if $overflow then 1 else 0 end))"')
+            statuses=$(gh api "repos/$REPO/commits/$SHA/status?per_page=100" --jq '
+              (.total_count > (.statuses | length)) as $overflow
+              | .statuses as $s
+              | "\($s | length) \($s | map(select(.state == "pending")) | length) \(($s | map(select(.state == "failure" or .state == "error")) | length) + (if $overflow then 1 else 0 end))"')
+            read -r rt rp rf <<<"$runs"
+            read -r st sp sf <<<"$statuses"
+            echo "$((rt + st)) $((rp + sp)) $((rf + sf))"
+          }
+
+          # Give the other checks (CI, Vercel) time to register before the first look.
+          sleep 60
+          deadline=$((SECONDS + 50 * 60))
+          while :; do
+            read -r total pending failed <<<"$(summary)"
+            echo "checks: $total total, $pending pending, $failed failed"
+            if [ "$failed" -gt 0 ]; then
+              echo "::notice::A check failed, leaving #$PR for review."
+              exit 0
+            fi
+            if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ]; then
+              # Look again a little later, in case a slow check registers after the others finished.
+              sleep 90
+              read -r total2 pending2 failed2 <<<"$(summary)"
+              if [ "$total2" -eq "$total" ] && [ "$pending2" -eq 0 ] && [ "$failed2" -eq 0 ]; then
+                break
+              fi
+              continue
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::notice::Checks didn't finish (or none ran), leaving #$PR for review."
+              exit 0
+            fi
+            sleep 30
+          done
+
+          # --match-head-commit: merge exactly the commit whose checks were verified, or nothing.
+          if gh pr merge "$PR" --repo "$REPO" --squash --delete-branch --match-head-commit "$SHA"; then
+            echo "Merged #$PR."
+          else
+            echo "::notice::Merge didn't go through (the branch probably moved); the next push to #$PR runs this again."
+          fi
