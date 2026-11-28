@@ -51,11 +51,10 @@ test('renders icon if provided', async () => {
     props: {
       type: 'button',
       text: 'With icon',
-      icon: 'check',
+      icon: 'tabler:check',
     },
   });
 
-  // Adjust depending on how your Icon component renders
-  expect(html).toContain('Icon');
-  expect(html).toContain('check');
+  expect(html).toContain('<svg');
+  expect(html).toContain('With icon');
 });
