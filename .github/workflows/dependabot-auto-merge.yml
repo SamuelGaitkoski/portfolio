@@ -2,9 +2,13 @@
 #   - patch and minor updates only (majors need code changes and stay for a person), and
 #   - every other check on the pull request (CI, tests, preview build, CodeQL) finished green.
 # Anything that fails, or a check that never shows up, leaves the pull request open for review.
+# It also closes a Dependabot pull request when Dependabot itself asks for that (see close-stale).
 name: Dependabot auto-merge
 
-on: pull_request
+on:
+  pull_request:
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: write
@@ -12,15 +16,14 @@ permissions:
   checks: read
   statuses: read
 
-# One run per pull request; a newer push to it replaces the older run.
-concurrency:
-  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
   automerge:
     name: automerge
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    # One run per pull request; a newer push to it replaces the older run.
+    concurrency:
+      group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -101,3 +104,25 @@ jobs:
           else
             echo "::notice::Merge didn't go through (the branch probably moved); the next push to #$PR runs this again."
           fi
+
+  # Dependabot can't rebase a pull request whose dependabot.yml entry changed, and comments asking
+  # for it to be closed so it can open a fresh one. Only that comment, written by Dependabot on its
+  # own pull request, closes it; Dependabot then reopens the update if it's still needed.
+  close-stale:
+    name: close stale dependabot pull request
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.event.issue.pull_request &&
+      github.event.issue.user.login == 'dependabot[bot]' &&
+      github.event.comment.user.login == 'dependabot[bot]' &&
+      contains(github.event.comment.body, 'Please close the PR so Dependabot can create a new one')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+        run: |
+          gh pr close "$PR" --repo "$REPO" --delete-branch \
+            --comment "Closed automatically because Dependabot asked for it: this pull request came from a dependabot.yml entry that changed. Dependabot opens a new one if the update is still needed."
