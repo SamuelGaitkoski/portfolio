@@ -29,6 +29,8 @@ jobs:
     steps:
       - name: Read the update type
         id: meta
+        # Unreadable metadata (e.g. a commit message GitHub cut off) just leaves the pull request open.
+        continue-on-error: true
         uses: dependabot/fetch-metadata@v2
 
       # Every direct dependency in the pull request (one, a group, or a security fix touching several)
@@ -37,7 +39,7 @@ jobs:
       - name: Decide whether the update qualifies
         id: decide
         env:
-          DEPS: ${{ steps.meta.outputs.updated-dependencies-json }}
+          DEPS: ${{ steps.meta.outputs.updated-dependencies-json || '[]' }}
         run: |
           jq -r '.[] | "\(.dependencyName) \(.dependencyType) \(.updateType)"' <<<"$DEPS"
           eligible=$(jq -r 'length > 0 and ([.[] | select(.dependencyType != "indirect") | .updateType]
