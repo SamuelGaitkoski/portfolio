@@ -64,7 +64,7 @@
     "@types/node": "^24.19.4",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
-    "astro-compress": "2.4.3",
+    "astro-compress": "2.4.4",
     "astro-eslint-parser": "^1.4.0",
     "eslint": "^9.33.0",
     "eslint-plugin-astro": "^1.7.0",
