@@ -31,7 +31,7 @@ jobs:
         id: meta
         # Unreadable metadata (e.g. a commit message GitHub cut off) just leaves the pull request open.
         continue-on-error: true
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3
 
       # Every direct dependency in the pull request (one, a group, or a security fix touching several)
       # must be a patch or minor update. One with a major or unknown update type keeps it manual.
